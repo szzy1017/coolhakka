@@ -1,12 +1,12 @@
 services:
   - type: web
-    name: hakka-pulse
-    runtime: node
+    name: coolhakka
+    runtime: docker
     plan: free
-    region: singapore
+    region: virginia
     branch: main
-    buildCommand: npm install
-    startCommand: npm start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/v1/health
     envVars:
       - key: AI_PROVIDER
