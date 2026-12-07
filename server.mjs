@@ -63,9 +63,11 @@ async function synthesizeHakka(text, accent = 'sixian') {
       if (eventName === 'error' || payload.msg === 'error') throw new Error('客語語音合成失敗，請稍後再試。');
       if (eventName === 'complete' || payload.msg === 'process_completed') result = payload;
     }
-    const audio = result?.data?.[2] || result?.output?.data?.[2];
+    // Gradio may serialize outputs as a raw array or wrap it in a data object.
+    const outputs = Array.isArray(result) ? result : (result?.data || result?.output?.data || []);
+    const audio = outputs[2];
     if (!audio) throw new Error('客語語音服務沒有回傳音檔');
-    const audioPath = audio.url || audio.path;
+    const audioPath = audio.url || audio.path || audio.name;
     const audioUrl = /^https?:\/\//i.test(audioPath)
       ? audioPath
       : audioPath.startsWith('/gradio_api/')
@@ -73,7 +75,7 @@ async function synthesizeHakka(text, accent = 'sixian') {
         : `${baseUrl}/gradio_api/file=${audioPath.startsWith('/') ? audioPath : `/${audioPath}`}`;
     const audioResponse = await fetch(audioUrl, { signal: controller.signal });
     if (!audioResponse.ok) throw new Error(`客語音檔讀取失敗 (${audioResponse.status})`);
-    return { bytes: Buffer.from(await audioResponse.arrayBuffer()), pinyin: result.data?.[1] || '' };
+    return { bytes: Buffer.from(await audioResponse.arrayBuffer()), pinyin: outputs[1]?.data || outputs[1] || '' };
   } finally {
     clearTimeout(timeout);
   }
