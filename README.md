@@ -29,6 +29,14 @@ GEMINI_API_KEY=填入你的金鑰
 
 `.env` 已列入 `.gitignore`，請勿將金鑰提交到版本控制。切換回不需金鑰的展示模式，將 `AI_PROVIDER` 設為 `mock`。
 
+## 部署到 Render
+
+專案根目錄的 `render.yaml` 已設定為 Node Web Service，使用新加坡區域、`main` 分支與 `/api/v1/health` 健康檢查。Render 會從 GitHub 取得程式碼；服務建立後，推送到 `main` 會觸發重新部署。
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/szzy1017/coolhakka)
+
+或在 Render Dashboard 選擇 **New → Blueprint**，連結 `szzy1017/coolhakka` repository 並套用 `render.yaml`。部署完成後，Render 會提供 `https://hakka-pulse.onrender.com` 網址；若此服務名稱已被使用，Render 會要求選擇其他名稱。需要 Gemini 時，請在 Render 服務的 Environment 設定 `AI_PROVIDER=gemini` 和 `GEMINI_API_KEY`，然後重新部署。
+
 ## 功能
 
 - 今日首頁：每日練習入口、客語詞句、連續學習與週進度視覺。
@@ -55,6 +63,8 @@ GEMINI_API_KEY=填入你的金鑰
 │   ├── styles.css   # 響應式視覺樣式
 │   └── app.js       # 導覽與 API 串接
 ├── server.mjs       # Node.js HTTP 伺服器與 API
+├── render.yaml      # Render Web Service 部署設定
+├── .node-version    # Render Node.js 版本
 ├── .env.example
 └── package.json
 ```

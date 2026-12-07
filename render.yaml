@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: hakka-pulse
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: AI_PROVIDER
+        value: mock
