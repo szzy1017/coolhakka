@@ -32,7 +32,7 @@ async function api(path, options) {
 async function loadLessons() {
   try {
     const data = await api('/api/v1/lessons/daily'); state.lessons = data.lessons;
-    $('#lesson-list').innerHTML = state.lessons.map((lesson, i) => `<article class="lesson-card"><div class="lesson-art">${['☕','✿','⌂'][i % 3]}</div><div><span class="lesson-category">${lesson.category} · ${lesson.dialect}</span><h3>${lesson.title}</h3><div class="lesson-meta"><span>◷ ${lesson.duration}</span><span>${lesson.level}</span></div><div class="lesson-phrase">${lesson.phrase}</div></div><button class="lesson-start" data-lesson="${lesson.id}">開始練習　↗</button></article>`).join('');
+    $('#lesson-list').innerHTML = state.lessons.map((lesson, i) => `<article class="lesson-card"><div class="lesson-art">${['☕','✿','⌂'][i % 3]}</div><div><span class="lesson-category">${escapeHtml(lesson.category)} · ${escapeHtml(lesson.dialect)}</span><h3>${escapeHtml(lesson.title)}</h3><div class="lesson-meta"><span>◷ ${escapeHtml(lesson.duration)}</span><span>${escapeHtml(lesson.level)}</span></div><div class="lesson-phrase">${escapeHtml(lesson.phrase)} <button class="phrase-audio" data-action="speak" data-text="${escapeHtml(lesson.phrase)}" aria-label="播放${escapeHtml(lesson.title)}客語">♫</button></div></div><button class="lesson-start" data-lesson="${escapeHtml(lesson.id)}">開始練習　↗</button></article>`).join('');
   } catch (error) { toast(error.message); }
 }
 
@@ -58,12 +58,40 @@ async function sendMessage(text) {
 
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
 
+async function playHakkaSpeech(text, button) {
+  const clean = String(text || '').trim();
+  if (!clean) return toast('這句還沒有客語語音。');
+  const oldLabel = button?.getAttribute('aria-label');
+  if (button) { button.disabled = true; button.classList.add('is-loading'); }
+  toast('正在準備四縣腔語音…');
+  try {
+    const response = await fetch('/api/v1/tts', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text: clean, dialect: 'sixian' })
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || '客語語音暫時無法播放。');
+    }
+    const audioUrl = URL.createObjectURL(await response.blob());
+    const audio = new Audio(audioUrl);
+    audio.addEventListener('ended', () => URL.revokeObjectURL(audioUrl), { once: true });
+    audio.addEventListener('error', () => URL.revokeObjectURL(audioUrl), { once: true });
+    await audio.play();
+    toast('四縣腔語音播放中　♫');
+  } catch (error) {
+    toast(error.message || '客語語音服務忙碌，請稍後再試。');
+  } finally {
+    if (button) { button.disabled = false; button.classList.remove('is-loading'); if (oldLabel) button.setAttribute('aria-label', oldLabel); }
+  }
+}
+
 document.addEventListener('click', async event => {
   const viewLink = event.target.closest('[data-view]');
   if (viewLink) { event.preventDefault(); navigate(viewLink.dataset.view); return; }
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (action === 'start-lesson') { navigate('learn'); return; }
-  if (action === 'speak') { toast('發音示範播放中　♫'); return; }
+  if (action === 'speak') { await playHakkaSpeech(event.target.closest('[data-action="speak"]')?.dataset.text, event.target.closest('[data-action="speak"]')); return; }
   if (action === 'mic') { toast('語音輸入會在下一階段串接裝置麥克風。'); return; }
   if (action === 'meetup') { toast('本週客語小聚：週四 18:30 · 大安客語交換角'); return; }
   const lesson = event.target.closest('[data-lesson]');

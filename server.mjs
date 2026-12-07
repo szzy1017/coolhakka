@@ -7,6 +7,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDir = resolve(root, 'public');
 const port = Number(process.env.PORT || 3000);
 const dialect = '四縣腔';
+const ttsSpace = (process.env.HAKKA_TTS_SPACE || 'united-link/taiwanese-hakka-tts').replace('/', '-');
 
 const lessons = [
   { id: 'l1', title: '會議前的暖身問候', category: '職場', duration: '2 分鐘', level: '初級', dialect, phrase: '你食飽吂？', pinyin: 'ngiˇ shidˋ bauˋ mangˇ?', meaning: '你吃飽了嗎？', audioHint: 'ngìˇ shìd bauˋ màngˇ?' },
@@ -34,6 +35,50 @@ async function readBody(req, limit = 1_000_000) {
   return body ? JSON.parse(body) : {};
 }
 
+async function synthesizeHakka(text, accent = 'sixian') {
+  const baseUrl = `https://${ttsSpace}.hf.space`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90_000);
+  try {
+    const start = await fetch(`${baseUrl}/gradio_api/call/text_to_speech`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data: ['yourtts-htia-240704', '預設語者', null, '戴君儒', accent, 1, text] }),
+      signal: controller.signal
+    });
+    if (!start.ok) throw new Error(`客語語音服務回應 ${start.status}`);
+    const ticket = await start.json();
+    if (!ticket.event_id) throw new Error('客語語音服務未建立合成工作');
+
+    const resultResponse = await fetch(`${baseUrl}/gradio_api/call/text_to_speech/${encodeURIComponent(ticket.event_id)}`, { signal: controller.signal });
+    if (!resultResponse.ok) throw new Error(`客語語音服務回應 ${resultResponse.status}`);
+    const events = (await resultResponse.text()).split(/\r?\n\r?\n/);
+    let result;
+    for (const event of events) {
+      const eventName = event.match(/^event:\s*(.+)$/m)?.[1]?.trim();
+      const dataText = event.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
+      if (!dataText) continue;
+      let payload;
+      try { payload = JSON.parse(dataText); } catch { continue; }
+      if (eventName === 'error' || payload.msg === 'error') throw new Error('客語語音合成失敗，請稍後再試。');
+      if (eventName === 'complete' || payload.msg === 'process_completed') result = payload;
+    }
+    const audio = result?.data?.[2] || result?.output?.data?.[2];
+    if (!audio) throw new Error('客語語音服務沒有回傳音檔');
+    const audioPath = audio.url || audio.path;
+    const audioUrl = /^https?:\/\//i.test(audioPath)
+      ? audioPath
+      : audioPath.startsWith('/gradio_api/')
+        ? `${baseUrl}${audioPath}`
+        : `${baseUrl}/gradio_api/file=${audioPath.startsWith('/') ? audioPath : `/${audioPath}`}`;
+    const audioResponse = await fetch(audioUrl, { signal: controller.signal });
+    if (!audioResponse.ok) throw new Error(`客語音檔讀取失敗 (${audioResponse.status})`);
+    return { bytes: Buffer.from(await audioResponse.arrayBuffer()), pinyin: result.data?.[1] || '' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function geminiReply(message, scenario) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error('尚未設定 GEMINI_API_KEY');
@@ -53,6 +98,20 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/v1/health') return sendJson(res, 200, { ok: true, service: 'hakka-pulse', aiProvider: process.env.AI_PROVIDER || 'mock' });
     if (req.method === 'GET' && url.pathname === '/api/v1/lessons/daily') return sendJson(res, 200, { dialect, lessons });
     if (req.method === 'GET' && url.pathname === '/api/v1/spots/nearby') return sendJson(res, 200, { spots, center: { lat: 25.026, lng: 121.522 } });
+    if (req.method === 'POST' && url.pathname === '/api/v1/tts') {
+      const body = await readBody(req, 10_000);
+      const text = String(body.text || '').trim();
+      const accent = body.dialect === 'hailu' ? 'hailu' : 'sixian';
+      if (!text || text.length > 100) return sendJson(res, 400, { error: '請輸入 1 到 100 字的客語句子。' });
+      try {
+        const audio = await synthesizeHakka(text, accent);
+        res.writeHead(200, { 'content-type': 'audio/wav', 'cache-control': 'no-store', 'x-hakka-pinyin': encodeURIComponent(audio.pinyin) });
+        return res.end(audio.bytes);
+      } catch (error) {
+        console.error('[hakka-tts]', error.message);
+        return sendJson(res, 502, { error: '客語語音服務暫時忙碌，請稍後再試。' });
+      }
+    }
     if (req.method === 'POST' && url.pathname === '/api/v1/ai/converse') {
       const body = await readBody(req);
       const message = String(body.message || '').trim().slice(0, 500);

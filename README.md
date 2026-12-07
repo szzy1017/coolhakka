@@ -18,6 +18,7 @@ node --env-file-if-exists=.env server.mjs
 | `PORT` | `3000` | HTTP 服務連接埠 |
 | `AI_PROVIDER` | `mock` | `mock` 使用本機示範回覆；`gemini` 呼叫 Gemini API |
 | `GEMINI_API_KEY` | 空白 | Gemini API 金鑰；只放在伺服器端 `.env` |
+| `HAKKA_TTS_SPACE` | `united-link/taiwanese-hakka-tts` | 客語四縣腔語音合成服務 |
 
 使用 Gemini 對話時，將 `.env` 設為：
 
@@ -38,6 +39,7 @@ GEMINI_API_KEY=填入你的金鑰
 ## 功能
 
 - 今日首頁：每日練習入口、客語詞句、連續學習與週進度視覺。
+- 客語朗讀：首頁問候、今日詞卡與每堂微學習句子都可按喇叭播放四縣腔語音。
 - 微學習：職場、日常與返鄉情境課程卡片。
 - AI 對練：可選情境並傳送訊息；使用 Gemini 或本機示範回覆。
 - 客家地圖：雙北友善店家、文化據點與語言小聚示意資料。
@@ -49,6 +51,7 @@ GEMINI_API_KEY=填入你的金鑰
 - `GET /api/v1/health`：服務狀態。
 - `GET /api/v1/lessons/daily`：每日微學習課程。
 - `GET /api/v1/spots/nearby`：附近客家據點示意資料。
+- `POST /api/v1/tts`：以 JSON `{ "text": "恁早！共下來講客話！", "dialect": "sixian" }` 取得客語 WAV 語音。
 - `POST /api/v1/ai/converse`：文字對練；JSON 格式 `{ "message": "你好", "scenario": "職場閒聊" }`。
 - `POST /api/v1/progress`：學習進度示範記錄。
 
@@ -71,4 +74,4 @@ GEMINI_API_KEY=填入你的金鑰
 
 ## 下一階段
 
-目前使用原生 HTML/CSS/JavaScript 與 Node.js 內建 HTTP 模組，讓原型在沒有 npm 套件的環境也能執行。藍圖中的 Expo/React Native App、OAuth、Prisma/PostgreSQL、Redis、持久化學習進度、STT/TTS、GPS 與真實地圖服務尚未接入；目前進度與地點為示範資料。正式開發時可逐項替換 API 實作，再將前端遷移至 Expo/React Native，並在部署平台設定相同的環境變數。
+目前使用原生 HTML/CSS/JavaScript 與 Node.js 內建 HTTP 模組，讓原型在沒有 npm 套件的環境也能執行。客語朗讀使用 FormoSpeech 的臺灣客語 TTS 示範模型，支援四縣腔與海陸腔；模型採 CC BY-NC 4.0，只適用於非商業用途，且語音服務由 Hugging Face Space 提供，可能受服務狀態影響。若要商用，請改接已核准的客委會客語語音合成 API；官方 API 需先申請授權。藍圖中的 Expo/React Native App、OAuth、Prisma/PostgreSQL、Redis、持久化學習進度、STT、GPS 與真實地圖服務尚未接入；目前進度與地點為示範資料。

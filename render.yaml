@@ -11,3 +11,5 @@ services:
     envVars:
       - key: AI_PROVIDER
         value: mock
+      - key: HAKKA_TTS_SPACE
+        value: united-link/taiwanese-hakka-tts
