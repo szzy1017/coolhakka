@@ -1,0 +1,11 @@
+{
+  "name": "hakka-pulse",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "客語微光 Hakka Pulse：客語微學習與情境口說練習",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "dev": "node --watch --env-file-if-exists=.env server.mjs"
+  }
+}
